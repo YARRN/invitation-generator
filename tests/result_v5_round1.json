@@ -1,0 +1,495 @@
+{
+  "total": 122,
+  "pass": 122,
+  "fail": 0,
+  "cases": [
+    {
+      "name": "R1.1 defaultShapeConfig(\"rect\") 生成圆角矩形（rx=ry=24, layerType=shape）",
+      "ok": true
+    },
+    {
+      "name": "R1.2 defaultShapeConfig(\"block\") 生成纯色半透明块（rx=ry=0, opacity<1）",
+      "ok": true
+    },
+    {
+      "name": "R1.3 createShape 使用 fabric.Rect 且 rx/ry 落到实例上",
+      "ok": true
+    },
+    {
+      "name": "R1.4 createShape(isOffscreen=true) 时 selectable=false",
+      "ok": true
+    },
+    {
+      "name": "R1.5 形状支持 填充色/透明度/rx/ry/位置/尺寸/旋转 全部字段",
+      "ok": true
+    },
+    {
+      "name": "R1.6 addShape 后 state.shapes 增加且画布新增对象",
+      "ok": true
+    },
+    {
+      "name": "R1.7 [关键] 已有文字时 addShape 用 moveTo 插到首个文字之下（文字在形状之上）",
+      "ok": true
+    },
+    {
+      "name": "R1.8 [关键] 多文字场景：新形状插到「首个」文字之下，仍位于所有文字之下",
+      "ok": true
+    },
+    {
+      "name": "R1.9 无文字时 addShape 直接置顶（无 moveTo，符合预期）",
+      "ok": true
+    },
+    {
+      "name": "R1.10 添加形状后属性面板切到「形状属性」段并启用",
+      "ok": true
+    },
+    {
+      "name": "R1.11 preserveObjectStacking=true（选中不跳层，z-order 才可靠）",
+      "ok": true
+    },
+    {
+      "name": "R1.12 findCfgByObj 能按 layerType+objId 双路由取回形状/文字配置",
+      "ok": true
+    },
+    {
+      "name": "R2.1 事件已注册：selection:created/updated/cleared + modified/scaling/text:changed/rotating",
+      "ok": true
+    },
+    {
+      "name": "R2.2 选中文字 -> 面板回显字号/颜色/字体/对齐/行距/透明度/内容",
+      "ok": true
+    },
+    {
+      "name": "R2.3 [关键] 画布上改文字内容（text:changed）-> state 与面板同时回显",
+      "ok": true
+    },
+    {
+      "name": "R2.4 [关键] 画布上缩放（object:scaling）-> 保留 scaleX/scaleY 写回 state",
+      "ok": true
+    },
+    {
+      "name": "R2.5 [关键] 画布上旋转形状（object:rotating）-> state + 面板角度回显",
+      "ok": true
+    },
+    {
+      "name": "R2.6 [关键] 画布上改形状 fill/opacity/rx -> 面板全部回显",
+      "ok": true
+    },
+    {
+      "name": "R2.7 applyToActive 按 layerType 路由：文字段/形状段互斥切换",
+      "ok": true
+    },
+    {
+      "name": "R2.8 无死循环：面板改属性 -> applyToActive -> syncActiveFromObj -> syncPanelFromActive 收敛",
+      "ok": true
+    },
+    {
+      "name": "R2.9 面板改色 -> 画布对象与 state 同时更新（面板 -> 画布方向）",
+      "ok": true
+    },
+    {
+      "name": "R2.10 selection:cleared -> 面板禁用",
+      "ok": true
+    },
+    {
+      "name": "R2.11 [BUG 探测] 面板数字输入过程中被 syncPanelFromActive 回写，负角度无法输入",
+      "ok": true
+    },
+    {
+      "name": "R2.12 [BUG 探测] 行距框输入小数被打断（\"1.\" -> 回写 \"1\"，无法输入 1.5）",
+      "ok": true
+    },
+    {
+      "name": "R2.13 [BUG 探测] 字号框清空重输：空值被立刻回写为 56，无法整体重填",
+      "ok": true
+    },
+    {
+      "name": "R3.1 初始只有「背景」行，且仅提供显隐按钮（不可调序/删除）",
+      "ok": true
+    },
+    {
+      "name": "R3.2 列出三类图层：背景 + 形状 + 文字",
+      "ok": true
+    },
+    {
+      "name": "R3.3 图层列表按「顶 -> 底」显示（背景在最后一行）",
+      "ok": true
+    },
+    {
+      "name": "R3.4 形状标签按 rx 区分「圆角矩形」/「纯色块」",
+      "ok": true
+    },
+    {
+      "name": "R3.5 每个形状/文字行都有 vis/up/down/del 四个操作",
+      "ok": true
+    },
+    {
+      "name": "R3.6 当前选中图层高亮（active class）",
+      "ok": true
+    },
+    {
+      "name": "R3.7 selectLayer 选中图层 -> activeObject 切换 + 面板回显",
+      "ok": true
+    },
+    {
+      "name": "R3.8 toggleLayerVisible 切换 obj.visible 与 cfg.visible 双写",
+      "ok": true
+    },
+    {
+      "name": "R3.9 隐藏行渲染 hidden-layer 样式 + 按钮文案切换",
+      "ok": true
+    },
+    {
+      "name": "R3.10 toggleBgVisible 切换背景显隐并更新 state.bgVisible",
+      "ok": true
+    },
+    {
+      "name": "R3.11 deleteLayer 同步删除 state 配置 + 画布对象 + 禁用面板",
+      "ok": true
+    },
+    {
+      "name": "R3.12 [关键] moveLayer up/down 正确改变 z-order（bringForward/sendBackwards）",
+      "ok": true
+    },
+    {
+      "name": "R3.13 moveLayer 到边界不越界（顶层再 up / 底层再 down 无副作用）",
+      "ok": true
+    },
+    {
+      "name": "R3.14 object:added / object:removed 自动刷新图层面板",
+      "ok": true
+    },
+    {
+      "name": "R3.15 图层面板行数与 state（shapes+textBoxes）数量一致",
+      "ok": true
+    },
+    {
+      "name": "R4.1 fileNameColSel 选项与表头一致",
+      "ok": true
+    },
+    {
+      "name": "R4.2 默认 fileNameColumn = 姓名列",
+      "ok": true
+    },
+    {
+      "name": "R4.3 下拉切换文件名列 -> state.fileNameColumn 更新",
+      "ok": true
+    },
+    {
+      "name": "R4.4 [v4] buildColumnOptions 仅填充 fileNameColSel（工具栏「姓名列」下拉已移除），选项数=表头数",
+      "ok": true
+    },
+    {
+      "name": "R4.5 [v4] 导入后 state.fileNameColumn 默认等于自动识别的姓名列，且切换 fileNameColSel 不影响 nameColumn",
+      "ok": true
+    },
+    {
+      "name": "R4.6 safeFileName 清洗非法字符与空白，长度截断 50",
+      "ok": true
+    },
+    {
+      "name": "R4.12 单张下载：预览态用 fileNameColumn 命名，空值回退 row_N",
+      "ok": true
+    },
+    {
+      "name": "R4.13 非预览态单张下载回退固定名 invitation.png（无行上下文，合理）",
+      "ok": true
+    },
+    {
+      "name": "R4.8 [关键] 空值回退 row_行号",
+      "ok": true
+    },
+    {
+      "name": "R4.9 切换到「工号」列后导出文件名使用工号",
+      "ok": true
+    },
+    {
+      "name": "R4.10 非法字符行经 safeFileName 清洗后入 zip",
+      "ok": true
+    },
+    {
+      "name": "R4.11 [BUG 探测] 重复姓名导致 zip 同名覆盖，导出数量少于行数（静默丢文件）",
+      "ok": true
+    },
+    {
+      "name": "R4.7 [关键] 批量导出文件名来自 fileNameColumn，不随机、可复现",
+      "ok": true
+    },
+    {
+      "name": "A.1 文字缩放后 cfg 保留 scaleX/scaleY，且未被重置为 1",
+      "ok": true
+    },
+    {
+      "name": "A.3 形状缩放同样分离保存（width/height 与 scale 不混淆，rx 不联动）",
+      "ok": true
+    },
+    {
+      "name": "B.1 syncActiveFromObj 在预览态早退，不写回模板",
+      "ok": true
+    },
+    {
+      "name": "B.2 syncPanelFromActive 在预览态早退且强制禁用面板",
+      "ok": true
+    },
+    {
+      "name": "B.3 setPreviewRow 锁定画布 selection/skipTargetFind + 清空选中",
+      "ok": true
+    },
+    {
+      "name": "B.4 [关键] 预览态图层面板整体禁用（CSS disabled）",
+      "ok": true
+    },
+    {
+      "name": "B.5 [关键] 预览态图层面板各操作函数逐个早退（双保险）",
+      "ok": true
+    },
+    {
+      "name": "B.6 exitPreview 完整恢复交互（selection / 图层面板 / 退出按钮）",
+      "ok": true
+    },
+    {
+      "name": "B.7 预览态下 refreshCanvasText 用行数据显示但 cfg.text 保持占位",
+      "ok": true
+    },
+    {
+      "name": "B.8 退出预览后画布文字回到占位文字",
+      "ok": true
+    },
+    {
+      "name": "A.2 导出重建的文字对象继承 scaleX/scaleY/fontSize/width，几何与主画布一致",
+      "ok": true
+    },
+    {
+      "name": "C.5 [遗留项复核] loadFabricImage 位于 try 内：加载失败走统一 alert 且按钮不卡死",
+      "ok": true
+    },
+    {
+      "name": "Z.1 [关键] 导出遍历 mainCanvas.getObjects() 顺序重建，形状在文字之下",
+      "ok": true
+    },
+    {
+      "name": "Z.2 [关键] 图层面板调序后，导出层序跟随（任意 z-order 保真）",
+      "ok": true
+    },
+    {
+      "name": "Z.3 复杂层序（形状-文字-形状-文字）逐一保真",
+      "ok": true
+    },
+    {
+      "name": "Z.4 隐藏图层（cfg.visible=false）不进入导出",
+      "ok": true
+    },
+    {
+      "name": "Z.5 形状无绑定列也能正常导出（不依赖 row 数据）",
+      "ok": true
+    },
+    {
+      "name": "Z.6 导出的形状继承 rx/ry/fill/opacity/angle",
+      "ok": true
+    },
+    {
+      "name": "C.4 bgVisible=false 时离屏不设置背景",
+      "ok": true
+    },
+    {
+      "name": "C.3 loadFabricImage 只在导出开始时加载一次（不逐行重复加载）",
+      "ok": true
+    },
+    {
+      "name": "C.1 [关键] 批量导出的背景实例 !== 主画布 cachedBgImage",
+      "ok": true
+    },
+    {
+      "name": "C.2 主画布背景实例在批量导出后未被离屏改写（left/top/scale 不被污染）",
+      "ok": true
+    },
+    {
+      "name": "E.3 空画布点单张下载 -> 提示「画布为空」",
+      "ok": true
+    },
+    {
+      "name": "E.4 仅有背景无对象时允许单张下载",
+      "ok": true
+    },
+    {
+      "name": "E.5 normalizeColor 处理 hex / rgb / rgba / 非法值",
+      "ok": true
+    },
+    {
+      "name": "E.6 deleteSelected 无选中 / 非图层对象时安全早退",
+      "ok": true
+    },
+    {
+      "name": "E.7 deleteSelected 删除形状/文字均同步清理 state",
+      "ok": true
+    },
+    {
+      "name": "E.8 空表头/单列表格不崩溃",
+      "ok": true
+    },
+    {
+      "name": "E.9 fileNameColumn 指向已失效列时重建选项自动回退姓名列",
+      "ok": true
+    },
+    {
+      "name": "E.10 applyCanvasSize 更新尺寸并保留对象（不清空图层）",
+      "ok": true
+    },
+    {
+      "name": "E.11 dataUrlToBlob 正确解析 mime 与 base64",
+      "ok": true
+    },
+    {
+      "name": "E.12 escapeHtml 转义表格中的 HTML（防注入破版）",
+      "ok": true
+    },
+    {
+      "name": "E.13 表格预览超 200 行只渲染 200 行并给出提示",
+      "ok": true
+    },
+    {
+      "name": "E.15 [BUG 探测] 预览中导入新表格：previewRow 未重置导致状态错乱/误报解析失败",
+      "ok": true
+    },
+    {
+      "name": "E.16 [BUG 探测] 面板改角度后未 setCoords，选择框位置与实际不一致",
+      "ok": true
+    },
+    {
+      "name": "E.17 文字内容改变后图层面板标签应刷新（文字层名取自 cfg.text）",
+      "ok": true
+    },
+    {
+      "name": "E.19 多次 addShape 的 id 唯一（无碰撞）",
+      "ok": true
+    },
+    {
+      "name": "E.1 无表格点批量生成 -> 提示且不崩溃",
+      "ok": true
+    },
+    {
+      "name": "E.2 空行表格点批量生成 -> 提示",
+      "ok": true
+    },
+    {
+      "name": "E.14 绑定列值为空时导出回退占位文字（不产生空白）",
+      "ok": true
+    },
+    {
+      "name": "E.18 文字 cfg 无 visible 初始字段（与形状不对称）但不影响导出：=== false 判定使其安全",
+      "ok": true
+    },
+    {
+      "name": "E.20 导出批次之间离屏画布被清空（不残留上一行对象）",
+      "ok": true
+    },
+    {
+      "name": "F1.1 defaultTextboxConfig 默认 bindColumn 为 null（不再默认绑定姓名列）",
+      "ok": true
+    },
+    {
+      "name": "F1.2 addTextbox 后 state 文字框 bindColumn 为 null，面板 bindSel 显示「无绑定」",
+      "ok": true
+    },
+    {
+      "name": "F1.3 [v4] 切换文件名列不会把 null 绑定的文字框误改（绑定列与文件名列相互独立）",
+      "ok": true
+    },
+    {
+      "name": "F1.4 新增文字框默认下划线/删除线为 false",
+      "ok": true
+    },
+    {
+      "name": "F4.1 点击下划线按钮切换 obj.underline 与按钮 active，并写回 state",
+      "ok": true
+    },
+    {
+      "name": "F4.2 点击删除线按钮切换 obj.linethrough 与按钮 active，并写回 state",
+      "ok": true
+    },
+    {
+      "name": "F4.3 createTextbox 把 underline/linethrough 带入离屏对象",
+      "ok": true
+    },
+    {
+      "name": "F4.4 导出重建文字对象继承 underline/linethrough（批量生成路径）",
+      "ok": true
+    },
+    {
+      "name": "F4.5 syncPanelFromActive 把下划线/删除线状态镜像到按钮",
+      "ok": true
+    },
+    {
+      "name": "F3.1 colorInput 的 change 监听把 fill 写入活动对象并重绘",
+      "ok": true
+    },
+    {
+      "name": "F3.2 colorInput 的 input 监听同样即时写入 fill",
+      "ok": true
+    },
+    {
+      "name": "F3.3 编辑文字内容后颜色不被清空（cfg 样式回灌）",
+      "ok": true
+    },
+    {
+      "name": "F3.4 预览态下属性面板锁定，textArea 编辑早退（不写回 cfg，样式不丢）",
+      "ok": true
+    },
+    {
+      "name": "F2.1 triggerDownload 创建的锚点为 fixed 离屏定位（不撑高文档）",
+      "ok": true
+    },
+    {
+      "name": "A-1 inline_1.js 不再包含 nameColSel 符号（HTML/JS 全量剔除）",
+      "ok": true
+    },
+    {
+      "name": "A-2 导入含「姓名」列表格后自动识别 nameColumn，且 fileNameColumn===nameColumn",
+      "ok": true
+    },
+    {
+      "name": "A-2b updatePreviewLabel 预览某行时显示该行的姓名列值",
+      "ok": true
+    },
+    {
+      "name": "B-1 colorInput input 事件对活动对象调用 set(\"fill\", …)（而非 o.fill= 直接赋值）",
+      "ok": true
+    },
+    {
+      "name": "B-2 bold 按钮点击对活动对象调用 set(\"fontWeight\", …)（而非 obj.fontWeight= 直接赋值）",
+      "ok": true
+    },
+    {
+      "name": "B-3 颜色/字号/粗/斜/下划线/删除线 handler 不含对活动 fabric 对象的直接属性赋值",
+      "ok": true
+    },
+    {
+      "name": "A-1 源码结构：applyBgOffset / bgMoveBtn / bgXInput / bgYInput / updateBgSliders 齐备，setBackgroundOnCanvas 内部调用 applyBgOffset",
+      "ok": true
+    },
+    {
+      "name": "A-2 1240×1754 画布 + 2000×1000 横图：仅水平溢出 maxX=1134, maxY=0；偏移按溢出轴 clamp 不露白边",
+      "ok": true
+    },
+    {
+      "name": "B-1 快速名单：逗号/换行/中英逗号分隔解析为 4 行；nameColumn / fileNameColumn = 姓名；bindSel 含选项",
+      "ok": true
+    },
+    {
+      "name": "B-2 空输入（仅空格/逗号/分号）触发点击应 alert 且不建表",
+      "ok": true
+    },
+    {
+      "name": "B-3 文件导入与快速名单共用 applyTableData（两处 handler 均调用，且已抽取为独立函数）",
+      "ok": true
+    },
+    {
+      "name": "A-3 开启「移动背景」后空白拖拽 100px → bgOffsetX 增加约 100 且背景 left 实时平移",
+      "ok": true
+    },
+    {
+      "name": "A-4 设 bgOffsetX=200 后批量生成 → 离屏背景 left 同步应用相同偏移",
+      "ok": true
+    }
+  ]
+}
