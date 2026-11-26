@@ -317,7 +317,17 @@ function makeJSZip(zipLog) {
 // ---------------- 沙箱加载 ----------------
 function loadApp(options) {
   options = options || {};
+  const htmlPath = path.join(__dirname, '..', 'index.html');
   const scriptPath = path.join(__dirname, 'inline_1.js');
+  if (fs.existsSync(htmlPath)) {
+    try {
+      const htmlMtime = fs.statSync(htmlPath).mtimeMs;
+      const jsMtime = fs.existsSync(scriptPath) ? fs.statSync(scriptPath).mtimeMs : 0;
+      if (htmlMtime > jsMtime) {
+        require('./extract_script');
+      }
+    } catch (e) {}
+  }
   let code = fs.readFileSync(scriptPath, 'utf8');
 
   // 追加导出：把内部 const/function 暴露出来供测试调用
@@ -339,7 +349,12 @@ function loadApp(options) {
     'fontFamilySel', 'alignSel', 'boldBtn', 'italicBtn',
     'underlineBtn', 'strikethroughBtn',
     'shapeFillInput', 'shapeOpacityInput', 'shapeRxInput', 'shapeRyInput', 'shapeAngleInput',
-    'batchBtn'
+    'strokeColorInput', 'strokeWidthInput', 'shadowColorInput', 'shadowBlurInput',
+    'shadowXInput', 'shadowYInput', 'glowBtn', 'fontUploadBtn', 'fontInput',
+    'batchBtn',
+    'showToast', 'exportTemplate', 'importTemplate', 'handleBgFile', 'handleTableFile',
+    'handleKeyDown', 'getExportOptions', 'exportFormatSel',
+    'handleFontFile', 'registerCustomFont', 'makeShadow', 'sanitizeFontFamily', 'arrayBufferToBase64'
   ];
   const exportLines = EXPORT_NAMES.map(
     (n) => `  try { __exports.${n} = ${n}; } catch (e) { __exports.__missing.push('${n}'); }`
@@ -354,9 +369,20 @@ function loadApp(options) {
   const errors = [];
   const fabric = makeFabric();
 
+  const winHandlers = {};
+  const mockWindow = {
+    addEventListener(type, fn) {
+      (winHandlers[type] = winHandlers[type] || []).push(fn);
+    },
+    dispatchEvent(ev) {
+      (winHandlers[ev.type] || []).forEach(fn => fn(ev));
+    },
+    _handlers: winHandlers
+  };
+
   const sandbox = {
     document: doc,
-    window: {},
+    window: mockWindow,
     fabric,
     XLSX: {
       read: () => ({ SheetNames: ['S1'], Sheets: { S1: {} } }),
@@ -379,6 +405,10 @@ function loadApp(options) {
       };
       this.readAsArrayBuffer = (f) => {
         this.result = new ArrayBuffer(8);
+        if (this.onload) this.onload({ target: { result: this.result } });
+      };
+      this.readAsText = (f) => {
+        this.result = (f && f._text) || '{}';
         if (this.onload) this.onload({ target: { result: this.result } });
       };
     },

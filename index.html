@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>邀请函批量生成器</title>
-  <!-- 第三方库（CDN，首次打开需联网，浏览器会缓存） -->
+  <!-- 第三方库（开发版走 CDN；离线自包含版见 邀请函批量生成器.html） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -33,7 +33,6 @@
       color: #fff;
     }
     header h1 { margin: 0; font-size: 18px; font-weight: 600; }
-    header p { margin: 4px 0 0; font-size: 12px; opacity: 0.85; }
 
     .toolbar {
       display: flex;
@@ -181,13 +180,55 @@
     table.data-table tr.preview-row { background: #dbe6ff; }
     table.data-table tr.preview-row:hover { background: #cdddff; }
 
-    .footer-note { padding: 8px 16px; font-size: 11px; color: var(--muted); background: var(--bg); }
+    /* Toast 浮层提示 */
+    .toast-container {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.4;
+      background: rgba(30, 36, 48, 0.94);
+      color: #fff;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      pointer-events: auto;
+      max-width: 380px;
+      border-left: 4px solid var(--primary);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .toast-success { border-left-color: #10b981; }
+    .toast-error { border-left-color: #ef4444; }
+    .toast-warn { border-left-color: #f59e0b; }
+
+    /* 拖拽上传高亮 */
+    .canvas-stage.drag-over {
+      outline: 3px dashed var(--primary);
+      outline-offset: 4px;
+    }
+    .table-area.drag-over {
+      background: #eef3ff !important;
+      border-color: var(--primary) !important;
+    }
   </style>
 </head>
 <body>
+  <div id="toastContainer" class="toast-container"></div>
   <header>
     <h1>邀请函批量生成器</h1>
-    <p>导入背景图 + 表格，添加可绑定字段的文字框与形状图层，批量导出高清 PNG（zip 打包）</p>
   </header>
 
   <!-- 顶部工具栏 -->
@@ -195,7 +236,7 @@
     <div class="group">
       <label class="lbl">背景：</label>
       <input type="file" id="bgInput" accept="image/*" style="display:none" />
-      <button onclick="document.getElementById('bgInput').click()">导入背景图</button>
+      <button onclick="document.getElementById('bgInput').click()" title="支持从本地文件或直接拖拽图片到画布">导入背景图</button>
       <button id="bgMoveBtn" title="开启后可拖动背景图选择裁剪区域">✥ 移动背景</button>
       <label class="lbl">横:</label>
       <input type="range" id="bgXInput" min="-2000" max="2000" value="0" style="width:70px" />
@@ -206,16 +247,23 @@
     <div class="group">
       <label class="lbl">表格：</label>
       <input type="file" id="tableInput" accept=".csv,.xlsx,.xls" style="display:none" />
-      <button onclick="document.getElementById('tableInput').click()">导入表格(CSV/XLSX)</button>
+      <button onclick="document.getElementById('tableInput').click()" title="支持 CSV/XLSX，或直接拖拽文件到底部表格区">导入表格</button>
       <label class="lbl">文件名列：</label>
       <select id="fileNameColSel" style="min-width:90px"></select>
+    </div>
+
+    <div class="group">
+      <label class="lbl">模板：</label>
+      <input type="file" id="templateInput" accept=".json" style="display:none" />
+      <button id="importTplBtn" title="导入已保存的排版工程 JSON">导入模板</button>
+      <button id="exportTplBtn" title="将当前画布尺寸、文字与形状排版保存为 JSON 文件">导出模板</button>
     </div>
 
     <div class="group">
       <button id="addTextBtn" class="primary">+ 添加文字</button>
       <button id="addRectBtn">+ 圆角矩形</button>
       <button id="addBlockBtn">+ 纯色块</button>
-      <button id="deleteTextBtn" class="danger">删除选中</button>
+      <button id="deleteTextBtn" class="danger" title="快捷键：Delete 或 Backspace">删除选中</button>
     </div>
 
     <div class="group">
@@ -235,6 +283,11 @@
     </div>
 
     <div class="group">
+      <label class="lbl">格式：</label>
+      <select id="exportFormatSel" style="min-width:80px">
+        <option value="png">PNG (高清)</option>
+        <option value="jpeg">JPEG (轻量)</option>
+      </select>
       <button id="downloadSingleBtn">下载当前(单张)</button>
       <button id="batchBtn" class="primary">批量生成 ZIP</button>
     </div>
@@ -275,15 +328,19 @@
 
         <div class="field">
           <label>字体</label>
-          <select id="fontFamilySel" style="width:100%">
-            <option value="Microsoft YaHei, sans-serif">微软雅黑</option>
-            <option value="SimSun, serif">宋体</option>
-            <option value="KaiTi, serif">楷体</option>
-            <option value="SimHei, sans-serif">黑体</option>
-            <option value="Arial, sans-serif">Arial</option>
-            <option value="Georgia, serif">Georgia</option>
-            <option value="Times New Roman, serif">Times New Roman</option>
-          </select>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <select id="fontFamilySel" style="flex:1">
+              <option value="Microsoft YaHei, sans-serif">微软雅黑</option>
+              <option value="SimSun, serif">宋体</option>
+              <option value="KaiTi, serif">楷体</option>
+              <option value="SimHei, sans-serif">黑体</option>
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="Times New Roman, serif">Times New Roman</option>
+            </select>
+            <button id="fontUploadBtn" title="上传本地字体（.ttf / .otf / .woff / .woff2），载入后自动应用到选中文字">上传字体</button>
+            <input type="file" id="fontInput" accept=".ttf,.otf,.woff,.woff2" style="display:none" />
+          </div>
         </div>
 
         <div class="field row2">
@@ -325,6 +382,46 @@
         <div class="field">
           <label>透明度 <span id="opacityVal">100%</span></label>
           <input type="range" id="opacityInput" min="0" max="1" step="0.05" value="1" style="width:100%" />
+        </div>
+
+        <div class="field row2">
+          <div>
+            <label>描边颜色</label>
+            <input type="color" id="strokeColorInput" value="#000000" style="width:100%" />
+          </div>
+          <div>
+            <label>描边粗细</label>
+            <input type="number" id="strokeWidthInput" value="0" min="0" max="50" step="1" style="width:100%" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>阴影 / 发光</label>
+          <div class="toggle-group">
+            <button id="glowBtn" title="一键发光：以文字颜色为光晕向外扩散；再次点击关闭">✨ 发光</button>
+          </div>
+        </div>
+
+        <div class="field row2">
+          <div>
+            <label>阴影颜色</label>
+            <input type="color" id="shadowColorInput" value="#000000" style="width:100%" />
+          </div>
+          <div>
+            <label>阴影模糊</label>
+            <input type="number" id="shadowBlurInput" value="0" min="0" max="100" step="1" style="width:100%" />
+          </div>
+        </div>
+
+        <div class="field row2">
+          <div>
+            <label>阴影偏移 X</label>
+            <input type="number" id="shadowXInput" value="0" min="-200" max="200" step="1" style="width:100%" />
+          </div>
+          <div>
+            <label>阴影偏移 Y</label>
+            <input type="number" id="shadowYInput" value="0" min="-200" max="200" step="1" style="width:100%" />
+          </div>
         </div>
       </div>
 
@@ -379,8 +476,6 @@
     <div id="tablePreview"><p class="hint">尚未导入表格</p></div>
   </div>
 
-  <div class="footer-note">单文件应用 · 所有逻辑内联 · 背景图、文字与形状模板均保存在当前页面状态中（刷新后清空）。</div>
-
   <!-- 离屏画布：用于批量导出的离屏渲染，不在界面显示 -->
   <canvas id="offscreen" style="position:fixed; left:-99999px; top:0; pointer-events:none;"></canvas>
 
@@ -414,7 +509,8 @@
     bgOffsetY: 0,
     bgMaxX: 0,              // 当前背景可平移的最大范围（cover 模式下仅「溢出轴」可移动，另一轴已铺满故为 0）
     bgMaxY: 0,
-    previewRow: null        // 当前单条预览的行索引（null=编辑模板）
+    previewRow: null,        // 当前单条预览的行索引（null=编辑模板）
+    customFonts: []          // 已注册的自定义字体 [{ family, base64, fileName }]（v7）
   };
 
   let cachedBgImage = null; // 缓存的 fabric 背景图对象，避免逐行重复加载
@@ -528,12 +624,140 @@
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
+  // ---------------- 轻量 Toast 浮层提示（兼顾无头沙箱测试兼容）----------------
+  function showToast(msg, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    if (container) {
+      const item = document.createElement('div');
+      item.className = 'toast toast-' + type;
+      item.textContent = msg;
+      container.appendChild(item);
+      setTimeout(() => item.classList.add('show'), 10);
+      setTimeout(() => {
+        item.classList.remove('show');
+        setTimeout(() => { if (item.remove) item.remove(); }, 300);
+      }, 2600);
+    }
+    // 当在 Node 沙箱或无 window.navigator 环境时，派发到测试 alert 钩子
+    if (typeof window !== 'undefined' && !window.navigator && typeof alert === 'function') {
+      try { alert(msg); } catch (e) {}
+    }
+  }
+
   // 在 state.textBoxes / state.shapes 中按对象的 layerType + objId 取回配置
   function findCfgByObj(obj) {
     if (!obj || !obj.layerType || obj.objId == null) return null;
     if (obj.layerType === 'text') return state.textBoxes.find(t => t.id === obj.objId);
     if (obj.layerType === 'shape') return state.shapes.find(s => s.id === obj.objId);
     return null;
+  }
+
+  // ---------------- 自定义字体（上传 / 注册，v7）----------------
+  // ArrayBuffer -> base64（分块，避免大字体文件超出 String.fromCharCode 参数上限）
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let bin = '';
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(bin);
+  }
+
+  // 由文件名推导合法 font-family 名（去扩展名、清洗空格与非法字符）
+  function sanitizeFontFamily(fileName) {
+    let n = String(fileName || '').replace(/\.[^.]+$/, '');
+    n = n.replace(/[^\w\u4e00-\u9fa5-]+/g, '_').replace(/^_+|_+$/g, '');
+    return n || 'CustomFont';
+  }
+
+  const addedFontOptions = new Set(); // 已加入下拉的自定义字体（防重复 option）
+  function addFontOption(family, label) {
+    if (!family || addedFontOptions.has(family)) return;
+    const o = document.createElement('option');
+    o.value = family;
+    o.textContent = '📁 ' + (label || family);
+    fontFamilySel.appendChild(o);
+    addedFontOptions.add(family);
+  }
+
+  // 注册自定义字体：浏览器环境经 FontFace API 载入 document.fonts（同文档的离屏导出画布共享），
+  // 无 FontFace 的环境（Node 沙箱）只记录到 state.customFonts 与下拉，保证链路可测。
+  async function registerCustomFont(family, base64, fileName) {
+    try {
+      if (!family) return false;
+      if (state.customFonts.some(f => f.family === family)) {
+        addFontOption(family, fileName); // 已注册过则仅确保下拉存在
+        return true;
+      }
+      if (typeof FontFace !== 'undefined') {
+        const bin = atob(base64);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        const ff = new FontFace(family, arr.buffer);
+        await ff.load();
+        if (typeof document !== 'undefined' && document.fonts && document.fonts.add) {
+          document.fonts.add(ff);
+        }
+      }
+      state.customFonts.push({ family: family, base64: base64, fileName: fileName || family });
+      addFontOption(family, fileName);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // 上传字体文件：注册后自动应用到当前选中的文字对象
+  function handleFontFile(file) {
+    if (!file) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const base64 = arrayBufferToBase64(ev.target.result);
+          const family = sanitizeFontFamily(file.name);
+          registerCustomFont(family, base64, file.name).then((ok) => {
+            if (ok) {
+              const obj = mainCanvas.getActiveObject();
+              if (obj && obj.layerType === 'text') {
+                applyToActive(o => { o.set('fontFamily', family); });
+                showToast('字体「' + family + '」已载入并应用到选中文字', 'success');
+              } else {
+                showToast('字体「' + family + '」已载入，可在「字体」下拉中选择使用', 'success');
+              }
+            } else {
+              showToast('字体载入失败，请检查文件格式（支持 ttf / otf / woff / woff2）', 'error');
+            }
+            resolve(ok);
+          });
+        } catch (err) {
+          showToast('字体载入失败：' + err.message, 'error');
+          resolve(false);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  const fontInputEl = document.getElementById('fontInput');
+  const fontUploadBtnEl = document.getElementById('fontUploadBtn');
+  if (fontUploadBtnEl && fontInputEl) {
+    fontUploadBtnEl.addEventListener('click', () => fontInputEl.click());
+    fontInputEl.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) handleFontFile(file);
+      e.target.value = '';
+    });
+  }
+
+  // ---------------- 阴影构造（v7）----------------
+  // 统一阴影对象：浏览器走 fabric.Shadow（渲染路径正式实例），
+  // 无 fabric.Shadow 的环境（Node 沙箱 mock）退化为纯对象，字段同名保证链路一致。
+  function makeShadow(s) {
+    if (!s || typeof s !== 'object') return null;
+    if (typeof fabric !== 'undefined' && fabric.Shadow) return new fabric.Shadow(s);
+    return { color: s.color, blur: s.blur || 0, offsetX: s.offsetX || 0, offsetY: s.offsetY || 0 };
   }
 
   // ---------------- 文字框（模板 <-> fabric 对象）----------------
@@ -558,12 +782,15 @@
       scaleX: 1,
       scaleY: 1,
       underline: false,
-      linethrough: false
+      linethrough: false,
+      stroke: null,          // 描边颜色（v7；null = 无描边）
+      strokeWidth: 0,        // 描边粗细（0 = 关闭描边）
+      shadow: null           // 阴影/发光 { color, blur, offsetX, offsetY }（v7；null = 无阴影）
     };
   }
 
   function createTextbox(cfg, canvas, isOffscreen) {
-    const tb = new fabric.Textbox(cfg.text, {
+    const opts = {
       left: cfg.left,
       top: cfg.top,
       width: cfg.width,
@@ -583,7 +810,16 @@
       originX: 'left',
       originY: 'top',
       editable: !isOffscreen
-    });
+    };
+    // 描边（v7）：仅在有颜色且粗细 > 0 时带入对象
+    if (cfg.stroke && cfg.strokeWidth > 0) {
+      opts.stroke = cfg.stroke;
+      opts.strokeWidth = cfg.strokeWidth;
+    }
+    // 阴影 / 发光（v7）：统一走 makeShadow，浏览器为 fabric.Shadow 实例
+    const sh = makeShadow(cfg.shadow);
+    if (sh) opts.shadow = sh;
+    const tb = new fabric.Textbox(cfg.text, opts);
     tb.textId = cfg.id;
     tb.objId = cfg.id;
     tb.bindColumn = cfg.bindColumn;
@@ -716,6 +952,19 @@
       cfg.opacity = obj.opacity;
       cfg.underline = !!obj.underline;
       cfg.linethrough = !!obj.linethrough;
+      // 描边 / 阴影（v7）：对象 -> state 双向同步
+      cfg.stroke = obj.stroke || null;
+      cfg.strokeWidth = obj.strokeWidth || 0;
+      if (obj.shadow) {
+        cfg.shadow = {
+          color: obj.shadow.color,
+          blur: obj.shadow.blur || 0,
+          offsetX: obj.shadow.offsetX || 0,
+          offsetY: obj.shadow.offsetY || 0
+        };
+      } else {
+        cfg.shadow = null;
+      }
       cfg.bindColumn = obj.bindColumn || null;
       if (state.previewRow == null) cfg.text = obj.text; // 仅非预览时更新占位文字
     } else if (obj.layerType === 'shape') {
@@ -796,9 +1045,8 @@
     applyDisplayScale();
   }
 
-  // ---------------- 背景图导入 ----------------
-  document.getElementById('bgInput').addEventListener('change', (e) => {
-    const file = e.target.files[0];
+  // ---------------- 背景图导入（支持文件选择与拖拽）----------------
+  function handleBgFile(file) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -809,12 +1057,18 @@
       cachedBgImage = null;
       setBackgroundOnCanvas(mainCanvas, state.bgSrc);
       renderLayerPanel();
+      showToast('背景图已成功载入', 'success');
     };
     reader.readAsDataURL(file);
+  }
+
+  document.getElementById('bgInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) handleBgFile(file);
     e.target.value = '';
   });
 
-  // ---------------- 表格导入（SheetJS 或 快速名单）----------------
+  // ---------------- 表格导入（SheetJS、快速名单与拖拽）----------------
   // 统一的「设置表格数据」入口：先复位可能越界的预览态，再自动识别姓名列并刷新 UI
   function applyTableData(headers, rows) {
     // 若正在预览，导入新表会使 previewRow 越界（rows[previewRow] 不存在），
@@ -833,12 +1087,18 @@
     buildColumnOptions();
     renderTablePreview();
     updatePreviewLabel();
-    alert('已导入 ' + rows.length + ' 行数据，自动选定姓名列：' + state.nameColumn);
+    showToast('已导入 ' + rows.length + ' 行数据，自动选定姓名列：' + state.nameColumn, 'success');
   }
 
   // 导入 CSV / XLSX
   document.getElementById('tableInput').addEventListener('change', (e) => {
     const file = e.target.files[0];
+    if (file) handleTableFile(file);
+    e.target.value = '';
+  });
+
+  // 导入 CSV / XLSX 文件实体（支持文件选择与拖拽）
+  function handleTableFile(file) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -847,27 +1107,195 @@
         const wb = XLSX.read(data, { type: 'array' });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
-        if (!json.length) { alert('表格为空或无法解析'); return; }
+        if (!json.length) { showToast('表格为空或无法解析', 'warn'); return; }
         const headers = Object.keys(json[0]);
         applyTableData(headers, json);
       } catch (err) {
-        alert('解析表格失败：' + err.message);
+        showToast('解析表格失败：' + err.message, 'error');
       }
     };
     reader.readAsArrayBuffer(file);
-    e.target.value = '';
-  });
+  }
 
   // 快速输入名单（逗号 / 中文逗号 / 换行 / 分号 / 制表符 分隔），免做表格
   const quickNamesInput = document.getElementById('quickNamesInput');
   document.getElementById('quickNamesApply').addEventListener('click', () => {
-    const names = quickNamesInput.value
-      .split(/[,，\n\t;；]+/).map(s => s.trim()).filter(s => s.length > 0);
-    if (!names.length) { alert('请先输入至少一个名字（用逗号或换行分隔）'); return; }
-    const headers = ['姓名'];
-    const rows = names.map(n => ({ '姓名': n }));
+    const names = quickNamesInput.value.split(/[,，\n\t;；]+/).map(s => s.trim()).filter(Boolean);
+    if (!names.length) { showToast('请先输入至少一个名字（用逗号或换行分隔）', 'warn'); return; }
+    const headers = ['姓名'], rows = names.map(n => ({ '姓名': n }));
     applyTableData(headers, rows);
   });
+
+  // ---------------- 模板工程导入 / 导出（JSON 持久化）----------------
+  function exportTemplate() {
+    const tpl = {
+      version: '7.0',
+      type: 'invitation-template',
+      width: state.width,
+      height: state.height,
+      bgSrc: state.bgSrc,
+      bgVisible: state.bgVisible,
+      bgOffsetX: state.bgOffsetX,
+      bgOffsetY: state.bgOffsetY,
+      nameColumn: state.nameColumn,
+      fileNameColumn: state.fileNameColumn,
+      // 自定义字体（v7）：随模板内嵌 base64，导入端可离线还原
+      customFonts: state.customFonts.map(f => ({ family: f.family, base64: f.base64, fileName: f.fileName })),
+      textBoxes: state.textBoxes.map(t => ({ ...t })),
+      shapes: state.shapes.map(s => ({ ...s })),
+      layerOrder: mainCanvas.getObjects().map(o => o.objId).filter(Boolean)
+    };
+    const blob = new Blob([JSON.stringify(tpl, null, 2)], { type: 'application/json' });
+    triggerDownload(blob, 'invitation-template.json');
+    showToast('模板已成功导出为 invitation-template.json', 'success');
+  }
+
+  async function importTemplate(jsonOrStr) {
+    try {
+      const tpl = typeof jsonOrStr === 'string' ? JSON.parse(jsonOrStr) : jsonOrStr;
+      if (!tpl || (tpl.type !== 'invitation-template' && !tpl.textBoxes && !tpl.shapes)) {
+        throw new Error('未识别的模板格式');
+      }
+      if (state.previewRow != null) {
+        exitPreview();
+      }
+      const w = parseInt(tpl.width, 10) || 1240;
+      const h = parseInt(tpl.height, 10) || 1754;
+      applyCanvasSize(w, h);
+      cwInput.value = w;
+      chInput.value = h;
+
+      state.bgSrc = tpl.bgSrc || null;
+      state.bgVisible = tpl.bgVisible !== false;
+      state.bgOffsetX = tpl.bgOffsetX || 0;
+      state.bgOffsetY = tpl.bgOffsetY || 0;
+      cachedBgImage = null;
+      if (state.bgSrc && state.bgVisible) {
+        await setBackgroundOnCanvas(mainCanvas, state.bgSrc);
+      } else {
+        mainCanvas.setBackgroundImage(null);
+        mainCanvas.renderAll();
+      }
+
+      // 自定义字体（v7）：先于图层重建注册，确保文字对象渲染时字体已可用
+      if (Array.isArray(tpl.customFonts)) {
+        for (const f of tpl.customFonts) {
+          if (f && f.family) {
+            await registerCustomFont(f.family, f.base64 || '', f.fileName || f.family);
+          }
+        }
+      }
+
+      // 清除主画布上原有的文字与形状
+      const oldObjs = mainCanvas.getObjects().slice();
+      oldObjs.forEach(o => mainCanvas.remove(o));
+      state.textBoxes = [];
+      state.shapes = [];
+
+      const rawShapes = Array.isArray(tpl.shapes) ? tpl.shapes : [];
+      const rawTexts = Array.isArray(tpl.textBoxes) ? tpl.textBoxes : [];
+      const createdMap = {};
+
+      for (const s of rawShapes) {
+        const sCfg = { ...s };
+        state.shapes.push(sCfg);
+        const rect = createShape(sCfg, mainCanvas, false);
+        createdMap[sCfg.id] = rect;
+      }
+      for (const t of rawTexts) {
+        const tCfg = { ...t };
+        state.textBoxes.push(tCfg);
+        const tb = createTextbox(tCfg, mainCanvas, false);
+        createdMap[tCfg.id] = tb;
+      }
+
+      // 还原堆叠顺序
+      const order = Array.isArray(tpl.layerOrder) && tpl.layerOrder.length
+        ? tpl.layerOrder
+        : [...rawShapes.map(s => s.id), ...rawTexts.map(t => t.id)];
+
+      for (const id of order) {
+        if (createdMap[id]) mainCanvas.add(createdMap[id]);
+      }
+      for (const id in createdMap) {
+        if (!mainCanvas.getObjects().includes(createdMap[id])) {
+          mainCanvas.add(createdMap[id]);
+        }
+      }
+
+      if (tpl.fileNameColumn) state.fileNameColumn = tpl.fileNameColumn;
+      if (tpl.nameColumn) state.nameColumn = tpl.nameColumn;
+
+      applyDisplayScale();
+      mainCanvas.discardActiveObject();
+      mainCanvas.renderAll();
+      disablePanel();
+      renderLayerPanel();
+      buildColumnOptions();
+      showToast('模板导入成功！', 'success');
+    } catch (err) {
+      showToast('导入模板失败：' + err.message, 'error');
+    }
+  }
+
+  const exportTplBtn = document.getElementById('exportTplBtn');
+  const importTplBtn = document.getElementById('importTplBtn');
+  const templateInput = document.getElementById('templateInput');
+  if (exportTplBtn) exportTplBtn.addEventListener('click', exportTemplate);
+  if (importTplBtn && templateInput) {
+    importTplBtn.addEventListener('click', () => templateInput.click());
+    templateInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => importTemplate(ev.target.result);
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+  }
+
+  // ---------------- 画布与表格区域拖拽上传 ----------------
+  const canvasStage = document.getElementById('canvasStage');
+  if (canvasStage) {
+    canvasStage.addEventListener('dragover', (e) => { e.preventDefault(); canvasStage.classList.add('drag-over'); });
+    canvasStage.addEventListener('dragleave', (e) => { e.preventDefault(); canvasStage.classList.remove('drag-over'); });
+    canvasStage.addEventListener('drop', (e) => {
+      e.preventDefault();
+      canvasStage.classList.remove('drag-over');
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || !files.length) return;
+      const file = files[0];
+      if (file.type && file.type.startsWith('image/')) {
+        handleBgFile(file);
+      } else if (/\.(json)$/i.test(file.name)) {
+        const reader = new FileReader();
+        reader.onload = (ev) => importTemplate(ev.target.result);
+        reader.readAsText(file);
+      } else if (/\.(ttf|otf|woff2?)$/i.test(file.name)) {
+        handleFontFile(file); // 字体文件（v7）：拖入画布即注册
+      } else {
+        showToast('请拖入图片作为背景、.json 模板或字体文件（ttf/otf/woff/woff2）', 'warn');
+      }
+    });
+  }
+
+  const tableArea = document.querySelector('.table-area');
+  if (tableArea) {
+    tableArea.addEventListener('dragover', (e) => { e.preventDefault(); tableArea.classList.add('drag-over'); });
+    tableArea.addEventListener('dragleave', (e) => { e.preventDefault(); tableArea.classList.remove('drag-over'); });
+    tableArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      tableArea.classList.remove('drag-over');
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || !files.length) return;
+      const file = files[0];
+      if (/\.(xlsx|xls|csv)$/i.test(file.name)) {
+        handleTableFile(file);
+      } else {
+        showToast('请拖入 CSV 或 XLSX 表格文件', 'warn');
+      }
+    });
+  }
 
   // ---------------- 列选项构建（姓名列 + 文件名列）----------------
   const fileNameColSel = document.getElementById('fileNameColSel');
@@ -1109,6 +1537,13 @@
   const shapeRxInput = document.getElementById('shapeRxInput');
   const shapeRyInput = document.getElementById('shapeRyInput');
   const shapeAngleInput = document.getElementById('shapeAngleInput');
+  const strokeColorInput = document.getElementById('strokeColorInput');
+  const strokeWidthInput = document.getElementById('strokeWidthInput');
+  const shadowColorInput = document.getElementById('shadowColorInput');
+  const shadowBlurInput = document.getElementById('shadowBlurInput');
+  const shadowXInput = document.getElementById('shadowXInput');
+  const shadowYInput = document.getElementById('shadowYInput');
+  const glowBtn = document.getElementById('glowBtn');
   const bgMoveBtn = document.getElementById('bgMoveBtn');
   const bgXInput = document.getElementById('bgXInput');
   const bgYInput = document.getElementById('bgYInput');
@@ -1143,6 +1578,15 @@
       setIfNotFocused(opacityInput, obj.opacity);
       opacityVal.textContent = Math.round(obj.opacity * 100) + '%';
       setIfNotFocused(bindSel, obj.bindColumn || '');
+      // 描边 / 阴影 / 发光（v7）：对象 -> 面板回显
+      setIfNotFocused(strokeColorInput, normalizeColor(obj.stroke || '#000000'));
+      setIfNotFocused(strokeWidthInput, obj.strokeWidth || 0);
+      const sh = obj.shadow;
+      setIfNotFocused(shadowColorInput, sh ? normalizeColor(sh.color) : '#000000');
+      setIfNotFocused(shadowBlurInput, sh ? (sh.blur || 0) : 0);
+      setIfNotFocused(shadowXInput, sh ? (sh.offsetX || 0) : 0);
+      setIfNotFocused(shadowYInput, sh ? (sh.offsetY || 0) : 0);
+      updateGlowBtnState(obj);
       const cfg = state.textBoxes.find(t => t.id === obj.objId);
       setIfNotFocused(textArea, cfg ? cfg.text : obj.text);
     } else if (obj.layerType === 'shape') {
@@ -1277,6 +1721,81 @@
     mainCanvas.renderAll();
     syncActiveFromObj();
   });
+
+  // ---------------- 描边 / 阴影 / 发光（v7）----------------
+  // 判定「发光态」：有阴影、模糊 > 0 且零偏移（光晕向外扩散，无方向性）
+  function isGlowShadow(s) {
+    return !!(s && (s.blur || 0) > 0 && !(s.offsetX || 0) && !(s.offsetY || 0));
+  }
+  function updateGlowBtnState(obj) {
+    glowBtn.classList.toggle('active', isGlowShadow(obj && obj.shadow));
+  }
+
+  // 描边：面板 -> 画布（粗细为 0 视为关闭描边）
+  function applyStrokeFromPanel() {
+    const color = strokeColorInput.value;
+    const w = parseFloat(strokeWidthInput.value) || 0;
+    return (o) => {
+      if (w > 0) { o.set('stroke', color); o.set('strokeWidth', w); }
+      else { o.set('stroke', null); o.set('strokeWidth', 0); }
+    };
+  }
+  function onStrokeControlChange() {
+    const obj = mainCanvas.getActiveObject();
+    if (!obj || obj.layerType !== 'text') return;
+    applyToActive(applyStrokeFromPanel());
+  }
+  strokeColorInput.addEventListener('input', onStrokeControlChange);
+  strokeColorInput.addEventListener('change', onStrokeControlChange);
+  strokeWidthInput.addEventListener('input', onStrokeControlChange);
+
+  // 阴影：面板 -> 画布（模糊与偏移全为 0 视为关闭阴影）
+  function applyShadowFromPanel() {
+    const color = shadowColorInput.value;
+    const blur = parseFloat(shadowBlurInput.value) || 0;
+    const ox = parseFloat(shadowXInput.value) || 0;
+    const oy = parseFloat(shadowYInput.value) || 0;
+    return (o) => {
+      if (blur > 0 || ox !== 0 || oy !== 0) {
+        o.set('shadow', makeShadow({ color: color, blur: blur, offsetX: ox, offsetY: oy }));
+      } else {
+        o.set('shadow', null);
+      }
+      updateGlowBtnState(o);
+    };
+  }
+  function onShadowControlChange() {
+    const obj = mainCanvas.getActiveObject();
+    if (!obj || obj.layerType !== 'text') return;
+    applyToActive(applyShadowFromPanel());
+  }
+  [shadowColorInput, shadowBlurInput, shadowXInput, shadowYInput].forEach(el => {
+    el.addEventListener('input', onShadowControlChange);
+  });
+  shadowColorInput.addEventListener('change', onShadowControlChange);
+
+  // 一键发光：以文字自身颜色为光晕（模糊 30、零偏移）向外扩散；再次点击关闭
+  glowBtn.addEventListener('click', () => {
+    const obj = mainCanvas.getActiveObject();
+    if (!obj || obj.layerType !== 'text') return;
+    if (isGlowShadow(obj.shadow)) {
+      obj.set('shadow', null);
+      shadowBlurInput.value = 0;
+      shadowXInput.value = 0;
+      shadowYInput.value = 0;
+    } else {
+      const color = normalizeColor(obj.fill);
+      obj.set('shadow', makeShadow({ color: color, blur: 30, offsetX: 0, offsetY: 0 }));
+      shadowColorInput.value = color;
+      shadowBlurInput.value = 30;
+      shadowXInput.value = 0;
+      shadowYInput.value = 0;
+    }
+    obj.setCoords();
+    mainCanvas.renderAll();
+    updateGlowBtnState(obj);
+    syncActiveFromObj();
+  });
   bindSel.addEventListener('change', () => {
     applyToActive(o => {
       o.bindColumn = bindSel.value || null;
@@ -1308,6 +1827,13 @@
           lineHeight: cfg.lineHeight,
           opacity: cfg.opacity
         });
+        // 描边 / 阴影同样回灌，避免编辑文字后丢失（v7）
+        if (cfg.stroke && cfg.strokeWidth > 0) {
+          obj.set({ stroke: cfg.stroke, strokeWidth: cfg.strokeWidth });
+        }
+        if (cfg.shadow) {
+          obj.set('shadow', makeShadow(cfg.shadow));
+        }
       }
       mainCanvas.renderAll();
     }
@@ -1343,13 +1869,27 @@
     applyCanvasSize(w, h);
   });
 
+  // ---------------- 导出格式与下载 ----------------
+  const exportFormatSel = document.getElementById('exportFormatSel');
+  function getExportOptions() {
+    const isJpeg = exportFormatSel && exportFormatSel.value === 'jpeg';
+    return {
+      format: isJpeg ? 'jpeg' : 'png',
+      ext: isJpeg ? 'jpg' : 'png',
+      toDataUrlOpts: isJpeg
+        ? { format: 'jpeg', quality: 0.92, multiplier: 2 }
+        : { format: 'png', multiplier: 2 }
+    };
+  }
+
   // ---------------- 下载当前单张 ----------------
   document.getElementById('downloadSingleBtn').addEventListener('click', () => {
     if (mainCanvas.getObjects().length === 0 && !state.bgSrc) {
-      alert('画布为空，请先添加背景或文字');
+      showToast('画布为空，请先添加背景或文字', 'warn');
       return;
     }
-    const dataUrl = mainCanvas.toDataURL({ format: 'png', multiplier: 2 });
+    const { ext, toDataUrlOpts } = getExportOptions();
+    const dataUrl = mainCanvas.toDataURL(toDataUrlOpts);
     let name = 'invitation';
     // 预览态下用文件名列（默认姓名列）的值命名，空值回退行号
     if (state.previewRow != null && state.tableData && state.fileNameColumn) {
@@ -1357,7 +1897,7 @@
       if (v != null && v !== '') name = safeFileName(String(v));
       else name = 'row_' + (state.previewRow + 1);
     }
-    triggerDownload(dataUrlToBlob(dataUrl), name + '.png');
+    triggerDownload(dataUrlToBlob(dataUrl), name + '.' + ext);
   });
 
   function dataUrlToBlob(dataUrl) {
@@ -1373,7 +1913,7 @@
   const batchBtn = document.getElementById('batchBtn');
   async function batchGenerate() {
     if (!state.tableData || state.tableData.rows.length === 0) {
-      alert('请先导入包含数据的表格');
+      showToast('请先导入包含数据的表格', 'warn');
       return;
     }
     const total = state.tableData.rows.length;
@@ -1382,6 +1922,7 @@
 
     const zip = new JSZip();
     offCanvas.setDimensions({ width: state.width, height: state.height });
+    const { ext, toDataUrlOpts } = getExportOptions();
 
     try {
       // 离屏导出使用独立的背景图实例，避免与主画布共用同一个 fabric.Image（会互相覆盖 img.canvas 导致重绘错乱）—— Bug C
@@ -1416,7 +1957,7 @@
           }
         }
         offCanvas.renderAll();
-        const dataUrl = offCanvas.toDataURL({ format: 'png', multiplier: 2 });
+        const dataUrl = offCanvas.toDataURL(toDataUrlOpts);
         const base64 = dataUrl.split(',')[1];
         // 文件名使用指定列（默认姓名列）的值，空值回退 row_行号
         const v = (state.fileNameColumn && row[state.fileNameColumn] != null && row[state.fileNameColumn] !== '')
@@ -1426,20 +1967,55 @@
         let baseName = safeFileName(v), fileName = baseName, k = 2;
         while (used.has(fileName)) fileName = baseName + '_' + (k++);
         used.add(fileName);
-        zip.file(fileName + '.png', base64, { base64: true });
+        zip.file(fileName + '.' + ext, base64, { base64: true });
         batchBtn.textContent = '生成中… (' + (i + 1) + '/' + total + ')';
       }
       const blob = await zip.generateAsync({ type: 'blob' });
       triggerDownload(blob, 'invitations.zip');
-      alert('已生成 ' + total + ' 张邀请函，开始下载 invitations.zip');
+      showToast('已生成 ' + total + ' 张邀请函，开始下载 invitations.zip', 'success');
     } catch (err) {
-      alert('批量生成出错：' + err.message);
+      showToast('批量生成出错：' + err.message, 'error');
     } finally {
       batchBtn.disabled = false;
       batchBtn.textContent = '批量生成 ZIP';
     }
   }
   batchBtn.addEventListener('click', batchGenerate);
+
+  // ---------------- 键盘快捷操作（微调 / 删除）----------------
+  function handleKeyDown(e) {
+    const el = (typeof document !== 'undefined') && document.activeElement;
+    if (el) {
+      const tag = (el.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) return;
+      if (el.id === 'textArea' || el.id === 'quickNamesInput') return;
+    }
+    if (state.previewRow != null) return;
+    const active = mainCanvas.getActiveObject();
+    if (!active) return;
+    if (active.isEditing) return;
+
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      deleteSelected();
+      return;
+    }
+
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      if (e.key === 'ArrowUp') active.set('top', active.top - step);
+      if (e.key === 'ArrowDown') active.set('top', active.top + step);
+      if (e.key === 'ArrowLeft') active.set('left', active.left - step);
+      if (e.key === 'ArrowRight') active.set('left', active.left + step);
+      active.setCoords();
+      mainCanvas.renderAll();
+      syncActiveFromObj();
+    }
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('keydown', handleKeyDown);
+  }
 
   // ---------------- 初始渲染 ----------------
   applyDisplayScale();

@@ -1,6 +1,7 @@
 # 构建/测试日志与临时产物
 *.log
 _check_result.txt
+tests/result_*.json
 
 # 操作系统噪声文件
 .DS_Store
